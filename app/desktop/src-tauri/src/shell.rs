@@ -221,38 +221,44 @@ mod native {
         }
     }
 
-    /// Hide the window and keep Strata running in the tray (made on the first need, with the menu in the app's language).
-    pub fn hide_to_tray(app: &AppHandle, language: &str) {
-        if app.tray_by_id(TRAY_ID).is_none() {
-            let (open, quit, tip) = super::tray_labels(language);
-            let built = (|| -> tauri::Result<()> {
-                let open_item = MenuItem::with_id(app, "open", open, true, None::<&str>)?;
-                let quit_item = MenuItem::with_id(app, "quit", quit, true, None::<&str>)?;
-                let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
-                let mut builder = TrayIconBuilder::with_id(TRAY_ID)
-                    .tooltip(tip)
-                    .menu(&menu)
-                    .show_menu_on_left_click(false)
-                    .on_menu_event(|app, event| match event.id().as_ref() {
-                        "open" => show_main(app),
-                        "quit" => app.exit(0),
-                        _ => {}
-                    })
-                    .on_tray_icon_event(|tray, event| {
-                        if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                            show_main(tray.app_handle());
-                        }
-                    });
-                if let Some(icon) = app.default_window_icon() {
-                    builder = builder.icon(icon.clone());
-                }
-                builder.build(app)?;
-                Ok(())
-            })();
-            if built.is_err() {
-                // No tray could be made (a desktop without one): do not hide a window nobody could bring back.
-                return;
+    /// Make the tray icon if it is not there yet, with the menu in the app's language; true when it exists afterwards.
+    pub fn ensure_tray(app: &AppHandle, language: &str) -> bool {
+        if app.tray_by_id(TRAY_ID).is_some() {
+            return true;
+        }
+        let (open, quit, tip) = super::tray_labels(language);
+        let built = (|| -> tauri::Result<()> {
+            let open_item = MenuItem::with_id(app, "open", open, true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", quit, true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
+            let mut builder = TrayIconBuilder::with_id(TRAY_ID)
+                .tooltip(tip)
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "open" => show_main(app),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                        show_main(tray.app_handle());
+                    }
+                });
+            if let Some(icon) = app.default_window_icon() {
+                builder = builder.icon(icon.clone());
             }
+            builder.build(app)?;
+            Ok(())
+        })();
+        built.is_ok()
+    }
+
+    /// Hide the window and keep Strata running in the tray.
+    pub fn hide_to_tray(app: &AppHandle, language: &str) {
+        // No tray could be made (a desktop without one): do not hide a window nobody could bring back.
+        if !ensure_tray(app, language) {
+            return;
         }
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.hide();
@@ -281,7 +287,7 @@ mod native {
 }
 
 #[cfg(not(target_os = "linux"))]
-pub use native::{hide_to_tray, notify, show_main, tray_exists};
+pub use native::{ensure_tray, hide_to_tray, notify, show_main, tray_exists};
 
 /// Pure formatting helpers for OS login autostart entries (tested without touching the host machine).
 pub fn windows_autostart_args(exe: &str, enabled: bool) -> Vec<String> {

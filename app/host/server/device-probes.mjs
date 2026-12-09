@@ -105,7 +105,9 @@ export async function readGpuTelemetry(gpus, { transfer: wantTransfer = true, wi
     let reading=nvidia.get(gpu.id)??{id:gpu.id??`${gpu.vendor}:${gpu.index}`,temperatureC:null,utilizationPct:null,memoryUsedGb:null,powerW:null,powerLimitW:null,pcieGen:null,pcieGenMax:null,pcieWidth:null,pcieRxMbs:null};
     if(gpu.vendor==='nvidia')reading={...reading,pcieRxMbs:transfer.get(gpu.sensorIndex??gpu.index)??null};
     if(gpu.luid&&!nvidia.has(gpu.id)&&windowsPoll) {
-      const counters=windowsGpuReading(gpu.luid);
+      let counters=windowsGpuReading(gpu.luid);
+      // Primary LUID may be a stale registry duplicate without counters; fall back across the card's other LUIDs.
+      if(!counters)for(const alt of gpu.luids??[]) { if(alt&&alt!==gpu.luid&&(counters=windowsGpuReading(alt)))break; }
       if(counters)reading={...reading,utilizationPct:counters.utilizationPct,memoryUsedGb:round(counters.memoryUsedGb,2),temperatureC:counters.temperatureC??null};
     }
     if(gpu.sensorPath&&!nvidia.has(gpu.id)) {

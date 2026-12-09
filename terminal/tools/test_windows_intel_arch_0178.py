@@ -1,5 +1,7 @@
 """Control 0.1.78, Windows Intel (INT-0178): the Windows SYCL packages of 0.1.78 are built ahead of time for bmg-g31 only (Arc Pro B70 / B65).  A Windows PC with such a card is offered 0.1.78; a PC with an A-series
 card, a B580-class (G21) card or only an integrated GPU keeps the 0.1.74 package and is never offered 0.1.78; Qwen4 on Windows Intel is offered on bmg-g31 cards only and every other card sees the 0.2.29 answer.
+Strata-Intel-Arc: this fork also routes Qwen4 on bmg-g21, where the person builds the engine (build_sycl_windows.py --aot bmg-g21);
+the A-series and every other card keep upstream's answer, and a bmg-g21 PC is never offered a Qwen4 download (no Windows package).
 Linux (JIT, "intel-arc") is not affected.  The 0.1.74 rows are judged as before (no arch rule for SYCL)."""
 from __future__ import annotations
 
@@ -80,10 +82,15 @@ class DeviceIds(unittest.TestCase):
 
 
 class Qwen4RouteOnWindows(unittest.TestCase):
-    def test_only_a_g31_card_routes_qwen4(self):
+    def test_a_g31_or_a_g21_card_routes_qwen4(self):
+        # local patch (Strata-Intel-Arc): Windows Qwen4 also routes on bmg-g21 (Arc B580 / B570 / B50 / B60), which upstream
+        # keeps out because its Windows packages are AOT bmg-g31; a bmg-g21 PC builds the engine itself
+        # (tools/packaging/build_sycl_windows.py --aot bmg-g21).  Every other Intel architecture keeps upstream's answer.
         self.assertTrue(intel_app.route_here("qwen4", "win32", adapters=[adapter(0xe223)]))
         self.assertTrue(intel_app.route_here("qwen4", "win32", adapters=[adapter(0xe222), adapter(0x7d55)]))
-        for dev in (0xe20b, 0xe20c, 0xe212, 0xe221, 0x56a0, 0x56a1, 0x56a5, 0x7d55):
+        for dev in (0xe20b, 0xe20c, 0xe212, 0xe221):
+            self.assertTrue(intel_app.route_here("qwen4", "win32", adapters=[adapter(dev)]), hex(dev))
+        for dev in (0x56a0, 0x56a1, 0x56a5, 0x7d55):
             self.assertFalse(intel_app.route_here("qwen4", "win32", adapters=[adapter(dev)]), hex(dev))
         self.assertFalse(intel_app.route_here("qwen4", "win32", adapters=[]))
 
@@ -93,7 +100,7 @@ class Qwen4RouteOnWindows(unittest.TestCase):
             self.assertEqual(intel_app.route_here(kind, "win32", adapters=[adapter(0x56a0)]), intel_app.route_here(kind, "win32", adapters=[adapter(0xe223)]), kind)
         self.assertFalse(intel_app.route_here("hy4", "win32", adapters=[adapter(0xe223)]))
 
-    def test_the_setup_says_what_0_2_29_said_on_another_card(self):
+    def test_the_setup_says_what_0_2_29_said_on_an_unsupported_card(self):
         import setup
         args = mock.Mock(family="qwen4-35b-a3b", model=None, backend="sycl", yes=True)
         said = []
@@ -102,11 +109,18 @@ class Qwen4RouteOnWindows(unittest.TestCase):
             said.append((msg, hint))
             raise SystemExit(1)
 
-        with mock.patch.object(setup, "fail", fail), mock.patch.object(setup.sys, "platform", "win32"), mock.patch.object(intel_app, "windows_intel_archs", lambda adapters=None: ["bmg-g21"]), \
+        # local patch (Strata-Intel-Arc): bmg-g21 passes the gate (the fork builds its engine); an A-series card keeps the answer
+        with mock.patch.object(setup, "fail", fail), mock.patch.object(setup.sys, "platform", "win32"), mock.patch.object(intel_app, "windows_intel_archs", lambda adapters=None: ["acm-g10"]), \
                 mock.patch.object(setup, "say", lambda *a, **k: None), mock.patch.object(setup, "step", lambda *a, **k: None):
             with self.assertRaises(SystemExit):
                 setup.intel_control_setup(args)
         self.assertEqual(said[0], ("Qwen4-35B-A3B is not offered on Intel Arc cards in this release", "choose another model, or use a PC with an NVIDIA or AMD card (or a Mac)"))
+
+    def test_a_g21_card_routes_qwen4_but_never_downloads_it(self):
+        # local patch (Strata-Intel-Arc): a bmg-g21 Windows PC runs Qwen4 on its own build, with the files already on the computer
+        with mock.patch.object(intel_app, "windows_intel_archs", lambda adapters=None: ["bmg-g21"]):
+            self.assertTrue(intel_app.route_here("qwen4", "win32"))
+            self.assertFalse(intel_app.can_download("qwen4-35b-a3b", platform="win32"))
 
 
 if __name__ == "__main__":

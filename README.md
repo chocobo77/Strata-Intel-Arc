@@ -1,3 +1,19 @@
+> **Intel Arc fork（Windows）** · [Niko1221/Strata](https://github.com/Niko1221/Strata) 的硬件向 fork，在 **Intel Arc B580
+> （Battlemage，12 GB）** 上以 SYCL `q4_lite` 引擎（AOT `bmg-g21`）实测。
+>
+> 上游已经支持 Windows 上的 Intel Arc，但官方 SYCL 包只为 **`bmg-g31`（Arc Pro B70 / B65）** 预编译、没有 SPIR-V 回退；
+> **`bmg-g21`（B580 / B570 / B50 / B60）仍需自己编译**——这正是本 fork 补上的路径。
+>
+> **本 fork 增加：** Intel Arc 原生 Windows 引擎构建路径（`bmg-g21` AOT）、Arc GPU 监控修复、本地文件安装模型的直载修复、
+> 系统托盘图标、中文优先的 Windows 部署指南。上游 Strata 及其 MIT 许可适用。
+>
+> **部署到你自己的 Arc 主机：** 见中文部署指南 [Intel Arc on Windows](docs/INTEL_ARC_WINDOWS.md)——工具链、引擎构建、安装、
+> 模型与验证，逐步实测；国内网络下的镜像与代理配方也在其中。
+>
+> *English: hardware-focused fork of Strata. Upstream ships Windows Intel SYCL packages prebuilt for `bmg-g31` (Arc Pro B70/B65)
+> only; this fork adds the native Windows build path for `bmg-g21` (Arc B580/B570/B50/B60), plus Arc monitoring, load-flow and
+> tray fixes. The Chinese-primary deploy guide is linked above.*
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="app/host/public/brand/strata-lockup-dark.svg">

@@ -1070,6 +1070,8 @@ fn run_embedded() {
                 kill_host(&handle);
                 desktoplog::startup_failed(&format!("the Strata window could not be opened: {e}"))
             }
+            // The tray icon is there while Strata runs, not only after "minimise to tray": its menu's Quit ends the app.
+            shell::ensure_tray(&handle, &shell::read_prefs().language);
             Ok(())
         })
         .on_window_event(|window, event| {

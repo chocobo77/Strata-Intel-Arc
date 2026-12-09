@@ -49,12 +49,17 @@ export function windowsOtherGpus(videoRows, dx) {
   const out = [];
   for (const row of videoRows) {
     if (!row?.Name) continue;
-    const match = dx.find((a, i) => !used.has(i) && !a.software && norm(a.description) === norm(row.Name));
+    // Collect every unused DirectX entry with this name; a stale duplicate LUID (no perf counters)
+    // can shadow the live one, so keep them all and let the reader fall back across them.
+    const matches = [];
+    dx.forEach((a, i) => { if (!used.has(i) && !a.software && norm(a.description) === norm(row.Name)) matches.push(a); });
+    const match = matches[0] ?? null;
     if (match) used.add(dx.indexOf(match));
+    const luids = matches.map((a) => a.luid).filter(Boolean);
     const vendor = /amd|radeon/i.test(row.Name) ? 'amd' : /intel/i.test(row.Name) ? 'intel' : 'unknown';
     const vramGb = match?.bytes ? Math.round(match.bytes / 1024 ** 3 * 10) / 10 : 0;
     if (vendor === 'unknown' && (!vramGb || VIRTUAL.test(row.Name))) continue;
-    out.push({ id: String(row.PNPDeviceID), vendor, name: row.Name, vramGb, luid: match?.luid ?? null });
+    out.push({ id: String(row.PNPDeviceID), vendor, name: row.Name, vramGb, luid: match?.luid ?? null, luids });
   }
   return out;
 }

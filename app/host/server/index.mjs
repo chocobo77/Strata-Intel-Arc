@@ -3051,7 +3051,8 @@ async function staticFile(req, res, path) {
 
   const safe = normalize(path).replace(/^(\.\.[/\\])+/, '');
   let file = join(DIST, safe);
-  if (!file.startsWith(DIST)) return error(res, 403, 'Forbidden');
+  const rel = relative(DIST, file);
+  if (rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) return error(res, 403, 'Forbidden');
 
   if (!existsSync(file) || statSync(file).isDirectory()) {
     if (extname(path)) return error(res, 404, 'Asset not found');

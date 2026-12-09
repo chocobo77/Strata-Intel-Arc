@@ -51,6 +51,8 @@ def can_download(family: str, model: str | None = None, family_def: dict | None 
         fd = family_def or {}
         kind = ("ling32" if family == "ling-3.2-air" or fd.get("ling32") else "inkling" if family == "inkling-2-mini" or fd.get("inkling")
                 else "hy4" if family == "hy4-flash" or fd.get("hy4") else "qwen4" if family == "qwen4-35b-a3b" or fd.get("qwen4") else "qwen")
+        if kind == "qwen4" and not (platform or sys.platform).startswith("linux") and "bmg-g31" not in windows_intel_archs():
+            return False                                                  # local patch: a Windows Arc outside bmg-g31 has no Qwen4 download source (the feed's Windows packages are AOT bmg-g31): the files must already be on the computer
         if kind != "qwen":
             return route_here(kind, platform)
         if fd.get("feed"):
@@ -155,7 +157,7 @@ def route_here(kind: str, platform: str | None = None, model: str | None = None,
     try:
         if kind == "qwen" and model and (str(model) not in QWEN_SYCL_WINDOWS_PACKS or (family and str(family) not in QWEN_SYCL_WINDOWS_FAMILIES)):     # Windows: the packs QFN-B70 gated, no others
             return False
-        if kind == "qwen4" and "bmg-g31" not in windows_intel_archs(adapters):          # Windows Qwen4 runs on the engine built for bmg-g31 (B70 / B65) only: any other Intel card sees what 0.2.29 said
+        if kind == "qwen4" and not {"bmg-g31", "bmg-g21"} & set(windows_intel_archs(adapters)):   # local patch: bmg-g21 (Arc B580 / B570 / B50 / B60) is allowed here as well, on an engine built for it (tools/packaging/build_sycl_windows.py --aot bmg-g21); upstream's feed packages stay bmg-g31 only
             return False
         from strata_control import ling32_family
         return {"ling32": bool(ling32_family.sycl_available()), "inkling": bool(INKLING_SYCL_WINDOWS_SHIPPED), "hy4": bool(HY4_SYCL_WINDOWS_SHIPPED),

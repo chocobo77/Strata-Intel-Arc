@@ -449,7 +449,9 @@ def plan(*, family: str, model: str, model_dir: Path, data_dir: Path, src: Path,
             if not prof.exists():
                 return None, [f"the expert profile {prof} is missing"]
             from strata_control import intel_app
-            args += ["--expert-profile", str(prof), "--expert-cache", "auto", "--prefill", "4096", "--spec", "2"]
+            # --mmap-experts: on Windows the resident expert arena (a pageable, not really pinned 16 GiB block) wedges the
+            # verify window after layer 0 ("timed out at layer N", #267); mmap reads the experts from the GGUF instead.
+            args += ["--expert-profile", str(prof), "--expert-cache", "auto", "--prefill", "4096", "--spec", "2", "--mmap-experts"]
             from strata_control import drafting as _drafting
             if not intel_app.QWEN_SYCL_WINDOWS_PACKS.get(str(model), True) and (_drafting.INTEL_PLAIN_BY_DEFAULT or _drafting.normalize(drafting) == "off"):
                 args += ["--suffix-draft", "0"]       # IQ2_XS / IQ3_S: plain decode (a 2-token window with the suffix drafter off; the engine needs T >= 2 for a native pack), when it is the default or Off was chosen

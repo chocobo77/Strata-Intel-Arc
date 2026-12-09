@@ -170,11 +170,12 @@ Things that matter on an Arc (details in [INTEL.md](INTEL.md)):
 | Maintainers | Arc Pro B70 32 GB (xe), 0.1.40.2 and later | Flash-Next IQ3_S with 11.5k of 24.6k experts resident: 10-prompt gate passes, prompt 980-1,000 tok/s on 4K tokens, decode 30 (prose) to 41 (code) tok/s | [INTEL.md](INTEL.md#arc-pro-b70-with-a-model-that-does-not-fit-flash-next-iq3_s) |
 | Maintainers | Arc A750 8 GB (i915) | Flash-Next IQ3_XXS about 10-19 tok/s decode | [INTEL.md](INTEL.md#arc-a750-and-the-other-alchemist-cards) |
 | Maintainers | 2x Arc Pro B65 32 GB (xe), 0.2.8 | Flash-Next IQ3_S, every expert in VRAM, the JIT package build: decode 71-83 tok/s (chat, JSON, code), prompts 1,261 / 1,511 / 1,628 tok/s at 4K / 8K / 16K | the bullet above |
+| Fork (chocobo77/Strata-Intel-Arc) | Arc B580 12 GB, **Windows 11 native**, engine 0.1.75.0 `q4_lite`, AOT `bmg-g21`, icx 2026.0 | Qwen4-35B-A3B UD-IQ4_XS at 128K served chat and vision; GPU telemetry fixed; no benchmark numbers claimed | [INTEL_ARC_WINDOWS.md](INTEL_ARC_WINDOWS.md) |
 
 Two cards on `xe` (2x Arc Pro B70, IQ3_S, 0.1.44): `--layer-split auto` picked a split at about 11 tok/s where
 `--layer-split 30` ran about 54. The auto choice now prefers the split with the most VRAM headroom (above).
 
-**Not tested by anyone:** `engine/sycl` (`strata` Qwen engine) natively on Windows, Arc on WSL2 with the current engine, integrated Intel GPUs other than
+**Not tested by anyone:** `engine/sycl` (`strata` Qwen engine) natively on Windows (since covered by the fork: an Arc B580 ran it natively on Windows 11, see [INTEL_ARC_WINDOWS.md](INTEL_ARC_WINDOWS.md)), Arc on WSL2 with the current engine, integrated Intel GPUs other than
 the Arc B390 (see [Integrated Arc GPUs](#integrated-arc-gpus-lunar-lake-xe2-and-panther-lake-xe3)), and pictures on a Battlemage card with a GPU
 reader. Pictures work on the A750 (on by default, read on the CPU). See [INTEL.md](INTEL.md#pictures-on-an-arc).
 
@@ -204,6 +205,11 @@ RAM. On both Linux (#6448) and Windows (#4712) the engine plans such a GPU as on
 > and a 19-25 GiB mirror). A 6K prompt is read at about 335 tok/s, against about 394 before.
 
 ## Windows
+
+**This fork (`Strata-Intel-Arc`) also builds the `strata` SYCL engine natively on Windows for `bmg-g21`** (Arc B580 / B570 / B50 / B60) —
+the deploy guide, verified on an Arc B580, is in [INTEL_ARC_WINDOWS.md](INTEL_ARC_WINDOWS.md). Upstream's own Windows Intel packages are
+prebuilt for `bmg-g31` (Arc Pro B70 / B65) only, with no SPIR-V fallback, so a `bmg-g21` card has to build the engine itself.
+The upstream native Windows path below is the `strata-inkling` engine.
 
 `strata-inkling` (`engine/src/inkling2`) builds and runs natively on Windows 11 with Visual Studio 2022 Build Tools and the Intel oneAPI DPC++ compiler (`icx` 2026.1 or newer, plus `ocloc` for Battlemage AOT targets). No oneMKL installation is needed (`-DSTRATA_SYCL_NO_ONEMKL=ON`): all dense, MoE (`.strata` SQ-20 and GGUF `IQ3_S` / `GSQ-RCO` / `UD-Q4_K_XL`), FlashPrefill, Split-K FlashDecoding, and VNNI `joint_matrix` XMX kernels are native `SG16` / `SG32` SYCL.
 

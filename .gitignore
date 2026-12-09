@@ -127,3 +127,7 @@ node_modules/
 
 # scratch folder of local audit scripts (never committed)
 _tmp_audit/
+
+# local build/package output and crash dumps (local Windows SYCL build session)
+/out-*/
+*.dmp
